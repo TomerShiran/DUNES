@@ -1,0 +1,76 @@
+# Miscalibration (eta) sweep on MRA-4: N=4, M=5, T=500, SNR=10 dB, eta=0.05..0.3, 3 rounds.
+# Learned: PC_DUNES, DUNES (dunes_mra4), SparseNet, SRL. Classical: SNCR-ADMM-500, SS-ESPRIT.
+# eta: additive per-sensor position error ~ U(+/- eta*d); one pattern per round, scaled by eta.
+# SSN_SS_ESPRIT = trained DUNES's SSN covariance -> SS-ESPRIT (SSN without PC-DUNES):
+# SS_ESPRIT -> SSN_SS_ESPRIT is the SSN gain, SSN_SS_ESPRIT -> DUNES the PC-DUNES gain.
+#   python run_experiment.py --experiment src/config/experiments/eta_sweep_mra4.yaml
+
+name: eta_sweep_mra4
+rounds: 3
+
+system_model:
+  N: 4
+  M: 5
+  T: 500
+  snr: 10
+  eta: 0.0          # swept below
+  bias: 0.0
+  sv_noise_var: 0.0
+  field_type: "Far"
+  signal_nature: "non-coherent"
+  array_form: "mra-4"
+  doa_range: [-70, 70]
+  min_gap: 5
+
+admm_params:
+  mu: 2.5e-3
+  rho: 2
+
+dataset:
+  samples_size: 25000
+  train_test_ratio: 0.1
+  dataset_seed: 42
+
+sweep:
+  param: eta
+  values: [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]
+
+training:
+  epochs: 120
+  batch_size: 128
+  optimizer: "AdamW"
+  learning_rate: 5e-4
+  weight_decay: 1e-5
+  step_size: 40
+  gamma: 0.5
+  scheduler: "ReduceLROnPlateau"
+  training_objective: "angle"
+
+evaluation:
+  criterion: [rmspe]
+  subspace_methods: ["esprit"]
+
+methods:
+  - name: PC_DUNES
+    preset: pc_dunes
+  - name: DUNES
+    preset: dunes_mra4   # N=4: no extra encoder/decoder layer
+  - name: SparseNet
+    preset: sparsenet
+  - name: SRL
+    preset: srl
+    result_key: SubspaceRepresentationLearning
+  - name: SNCR_500      # classical SNCR-ADMM at 500 iters, free from PC_DUNES's eval
+    kind: harvest
+    harvest_from: PC_DUNES
+    result_key: ADMMReconstructor_esprit_500
+  - name: SS_ESPRIT     # co-array lag averaging (spatial smoothing) + ESPRIT; classical, no training
+    kind: baseline
+    algorithm: esprit
+    covariance_reconstruction: averaging
+  - name: SSN_SS_ESPRIT # ablation: SSN surrogate covariance (trained DUNES) -> lag averaging -> ESPRIT
+    kind: probe
+    probe_from: DUNES
+    probe_stage: ssn
+    algorithm: esprit
+    covariance_reconstruction: averaging

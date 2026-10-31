@@ -1,0 +1,91 @@
+# Pipeline smoke test: exercises every runner feature (sweep, multi-phase
+# training, harvest + standalone baselines, resume) in a few minutes on CPU.
+#   python run_experiment.py --experiment src/config/experiments/smoke.yaml --device cpu
+name: smoke
+rounds: 1
+
+system_model:
+  N: 7
+  M: 3
+  T: 100
+  snr: 10
+  eta: 0.0          # swept below
+  field_type: "Far"
+  signal_nature: "non-coherent"
+  array_form: "mra-7"
+
+admm_params:
+  mu: 2.5e-3
+  rho: 2
+
+dataset:
+  samples_size: 500
+  train_test_ratio: 0.1
+  dataset_seed: 42
+
+sweep:
+  param: eta
+  values: [0.0, 0.05]
+
+training:
+  epochs: 2
+  batch_size: 64
+  optimizer: "AdamW"
+  learning_rate: 5e-4
+  weight_decay: 1e-5
+  scheduler: "ReduceLROnPlateau"
+  training_objective: "angle"
+
+evaluation:
+  criterion: [rmspe]
+  subspace_methods: ["esprit"]
+
+methods:
+  - name: PC_DUNES
+    preset: pc_dunes
+    evaluation:
+      admm_iterations: [20, 50]   # 50 instead of 500 to keep the harvest fast
+  - name: DUNES
+    preset: dunes
+    evaluation:
+      admm_iterations: [20]
+    training:                     # shrink the preset's two phases to 2 epochs
+      training_phases:
+        - {name: ssn_pretrain, training_mode: ssn_only, epochs: 2,
+           learning_rate: 5e-3, weight_decay: 1e-3, scheduler: CustomLR,
+           step_size: 40, gamma: 0.5}
+        - {name: dunes_train, training_mode: pc_dunes_only, epochs: 2,
+           learning_rate: 5e-4, weight_decay: 1e-3, scheduler: ReduceLROnPlateau,
+           step_size: 30, gamma: 0.5}
+  - name: SNCR_50
+    kind: harvest
+    harvest_from: PC_DUNES
+    result_key: ADMMReconstructor_esprit_50
+  - name: CRB
+    kind: harvest
+    harvest_from: PC_DUNES
+    result_key: crb_sncr
+  - name: SNCR_admm_500            # standalone SNCR (no training) for a SPA-vs-SNCR sanity check
+    kind: baseline
+    algorithm: esprit
+    covariance_reconstruction: admm
+    cov_recon_params: {max_iter: 500}
+  - name: SPA_esprit               # gridless SDP covariance fitting (Yang et al. 2014)
+    kind: baseline
+    algorithm: esprit
+    covariance_reconstruction: spa
+    cov_recon_params: {solver: CLARABEL, fallback_solver: SCS, n_jobs: 2}
+  - name: ESPRIT_sample
+    kind: baseline
+    algorithm: esprit
+    covariance_reconstruction: sample
+  - name: SS_ESPRIT                # co-array lag averaging (spatial smoothing) + ESPRIT
+    kind: baseline
+    algorithm: esprit
+    covariance_reconstruction: averaging
+  - name: SSN_SS_ESPRIT            # probe: DUNES's SSN covariance -> lag averaging -> ESPRIT
+    kind: probe
+    probe_from: DUNES
+    probe_stage: ssn
+    algorithm: esprit
+    covariance_reconstruction: averaging

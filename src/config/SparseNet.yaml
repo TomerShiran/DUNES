@@ -1,0 +1,45 @@
+# SparseNet single run with the paper's common setting: MRA-7, M=10, T=500, SNR=10 dB, eta=0
+# (identical to the SparseNet cell of src/config/experiments/snr_sweep_mra7.yaml at snr=10).
+#   python main.py --config src/config/SparseNet.yaml [--seed <int>] [--smoke-test]
+
+system_model:
+  M: 10
+  T: 500
+  snr: 10
+  field_type: Far
+  signal_nature: non-coherent
+  array_form: mra-7
+  'N': 7
+  eta: 0.0
+  doa_range:
+  - -70
+  - 70
+  min_gap: 5
+  dataset_seed: 42
+admm_params:
+  mu: 0.0025
+  rho: 2.0
+model:
+  model_type: SparseNet
+  model_params:
+    tau: 8
+    diff_method: esprit
+    criterion: rmspe
+training:
+  samples_size: 25000
+  epochs: 120
+  batch_size: 128
+  optimizer: AdamW
+  learning_rate: 0.0005
+  weight_decay: 1.0e-05
+  step_size: 40
+  scheduler: ReduceLROnPlateau
+evaluation:
+  subspace_methods:
+  - esprit
+commands:
+  create_data: true
+  save_dataset: false
+  train_model: true
+  evaluate_mode: true
+  save_model: true

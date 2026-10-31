@@ -1,0 +1,22 @@
+name: dunes
+# conda env create -f environment.yml
+#
+# Mirrors requirements.txt. PyTorch comes from pip with a CUDA wheel index; change the
+# cu118 tag to match your CUDA driver (or drop the index line for the CPU build).
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu118
+      - torch==2.6.0
+      - numpy==2.2.3
+      - scipy==1.15.2
+      - matplotlib==3.10.0
+      - tqdm==4.67.1
+      - omegaconf==2.3.1
+      - cvxpy==1.7.5
+      - clarabel==0.11.1   # SDP solvers for the SPA baseline
+      - scs==3.2.11
+      - joblib==1.5.3      # worker-process pool for the SPA baseline

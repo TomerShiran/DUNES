@@ -1,0 +1,10 @@
+torch==2.6.0
+numpy==2.2.3
+scipy==1.15.2
+matplotlib==3.10.0
+tqdm==4.67.1
+omegaconf==2.3.1
+cvxpy==1.7.5
+clarabel==0.11.1   # SDP solvers for the SPA baseline
+scs==3.2.11
+joblib==1.5.3      # worker-process pool for the SPA baseline

@@ -1,0 +1,15 @@
+# SparseNet: SubspaceNet on the sparse array's virtual ULA, sample-covariance evaluation.
+# Reusable model preset, merged over an experiment's per-run config by
+# src/config/experiment_config.py:build_run_config. May only define
+# model / training / evaluation sections.
+
+model:
+  model_type: "SparseNet"
+  model_params:
+    tau: 8
+    diff_method: "esprit"
+    criterion: "rmspe"
+
+evaluation:
+  covariance_reconstruction: "sample"
+  admm_iterations: []

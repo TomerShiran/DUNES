@@ -1,0 +1,32 @@
+# --- Python Basics ---
+# Ignore bytecode (compiled python files)
+__pycache__/
+*.pyc
+
+# --- Virtual Environment ---
+venv/
+env/
+
+# --- IDE Settings ---
+# Ignore IDE configuration files
+.idea/
+.vscode/
+
+# --- Data ---
+data/
+
+# --- Run outputs ---
+outputs/
+
+# --- OS Generated Files ---
+.DS_Store
+Thumbs.db
+
+# --- Logs and sensitive info ---
+*.log
+.env
+# --- Tool caches and local agent settings ---
+.claude/
+
+# --- Model checkpoints (trained weights stay out of the repo) ---
+*.pt

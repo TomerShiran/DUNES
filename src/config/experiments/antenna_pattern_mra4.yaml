@@ -1,0 +1,82 @@
+# Source-count (M) sweep on MRA-4 driven by a measured antenna pattern (assets/arrays.txt):
+# N=4, M=1..6, T=500, 1 round. SNR=60 dB nominal: the measured element gain (about
+# -40 to -48 dB) brings the actual SNR to around 15 dB. Model mismatch: the data use
+# the measured element pattern, the estimators use ideal steering.
+# Learned: PC_DUNES, DUNES_3ph (3-phase: ends with a joint fine-tune), SparseNet.
+# Classical: SNCR-ADMM-500, SS-ESPRIT.
+# SSN_SS_ESPRIT = trained DUNES_3ph's SSN covariance -> SS-ESPRIT (SSN without PC-DUNES).
+# DUNES_3ph sets ssn_output_scale: sample_trace. At this SNR the scale of the SSN
+# covariance otherwise drifts until PC-DUNES training fails on every batch.
+#   python run_experiment.py --experiment src/config/experiments/antenna_pattern_mra4.yaml
+
+name: antenna_pattern_mra4
+rounds: 1
+
+system_model:
+  N: 4
+  M: 3              # swept below
+  T: 500
+  snr: 60           # nominal; actual SNR around 15 dB after the pattern's gain
+  eta: 0.0
+  bias: 0.0
+  sv_noise_var: 0.0
+  field_type: "Far"
+  signal_nature: "non-coherent"
+  array_form: "mra-4"
+  antenna_pattern: "assets/arrays.txt"   # measured element pattern, path relative to project root
+  use_pattern_for_music: false    # mismatch experiment: ideal steering in the estimators
+  doa_range: [-70, 70]            # within the pattern's azimuth coverage
+  min_gap: 5
+
+admm_params:
+  mu: 2.5e-3
+  rho: 2
+
+dataset:
+  samples_size: 25000   # per M (M is in the dataset filename): 6 files, shared by all methods
+  train_test_ratio: 0.1
+  dataset_seed: 42
+
+sweep:
+  param: M
+  values: [1, 2, 3, 4, 5, 6]
+
+training:                 # PC_DUNES / SparseNet; DUNES trains by its preset's training_phases
+  epochs: 120
+  batch_size: 128
+  optimizer: "AdamW"
+  learning_rate: 5e-4
+  weight_decay: 1e-5
+  step_size: 40
+  gamma: 0.5
+  scheduler: "ReduceLROnPlateau"
+  training_objective: "angle"
+
+evaluation:
+  criterion: [rmspe]
+  subspace_methods: ["esprit"]
+
+methods:
+  - name: PC_DUNES
+    preset: pc_dunes
+  - name: DUNES_3ph
+    preset: dunes_mra4_3phase   # ssn_only -> pc_dunes_only -> combined; N=4: no extra encoder/decoder layer
+    model:
+      model_params:
+        ssn_output_scale: sample_trace   # see the header
+  - name: SparseNet
+    preset: sparsenet
+  - name: SNCR_500      # classical SNCR-ADMM at 500 iters, free from PC_DUNES's eval
+    kind: harvest
+    harvest_from: PC_DUNES
+    result_key: ADMMReconstructor_esprit_500
+  - name: SS_ESPRIT     # co-array lag averaging (spatial smoothing) + ESPRIT; classical, no training
+    kind: baseline
+    algorithm: esprit
+    covariance_reconstruction: averaging
+  - name: SSN_SS_ESPRIT # ablation: SSN surrogate covariance (trained DUNES_3ph) -> lag averaging -> ESPRIT
+    kind: probe
+    probe_from: DUNES_3ph
+    probe_stage: ssn
+    algorithm: esprit
+    covariance_reconstruction: averaging

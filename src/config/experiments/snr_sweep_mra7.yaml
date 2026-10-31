@@ -1,0 +1,79 @@
+# SNR sweep on MRA-7: N=7, M=10, T=500, SNR=-10..20 dB.
+# Learned: PC_DUNES, DUNES, SparseNet, SRL. Classical: SNCR-ADMM-500, SPA-ESPRIT, SS-ESPRIT.
+# Bound: SNCR-CRB.
+# Data: one 25k-sample file shared by all SNR points and T_sweep_mra7
+# (create it with --prepare-only before running points in parallel).
+#   python run_experiment.py --experiment src/config/experiments/snr_sweep_mra7.yaml
+
+name: snr_sweep_mra7
+rounds: 1
+
+system_model:
+  N: 7
+  M: 10
+  T: 500
+  snr: 10           # swept below
+  eta: 0.0
+  bias: 0.0
+  sv_noise_var: 0.0
+  field_type: "Far"
+  signal_nature: "non-coherent"
+  array_form: "mra-7"
+  doa_range: [-70, 70]
+  min_gap: 5
+
+admm_params:
+  mu: 2.5e-3
+  rho: 2
+
+dataset:
+  samples_size: 25000   # shared across all methods and SNR points
+  train_test_ratio: 0.1
+  dataset_seed: 42
+
+sweep:
+  param: snr
+  values: [-10, -5, 0, 5, 10, 15, 20]
+
+training:
+  epochs: 120
+  batch_size: 128
+  optimizer: "AdamW"
+  learning_rate: 5e-4
+  weight_decay: 1e-5
+  step_size: 40
+  gamma: 0.5
+  scheduler: "ReduceLROnPlateau"
+  training_objective: "angle"
+
+evaluation:
+  criterion: [rmspe]
+  subspace_methods: ["esprit"]
+
+methods:
+  - name: PC_DUNES
+    preset: pc_dunes
+  - name: DUNES
+    preset: dunes
+  - name: SparseNet
+    preset: sparsenet
+  - name: SRL
+    preset: srl
+    result_key: SubspaceRepresentationLearning
+  - name: SNCR_500      # classical SNCR-ADMM at 500 iters, free from PC_DUNES's eval
+    kind: harvest
+    harvest_from: PC_DUNES
+    result_key: ADMMReconstructor_esprit_500
+  - name: SPA_esprit    # gridless SDP covariance fitting (Yang et al. 2014); CPU-only, ~0.5 s/sample
+    kind: baseline
+    algorithm: esprit
+    covariance_reconstruction: spa
+    cov_recon_params: {solver: CLARABEL, fallback_solver: SCS}
+  - name: SS_ESPRIT     # co-array lag averaging (spatial smoothing) + ESPRIT; classical, no training
+    kind: baseline
+    algorithm: esprit
+    covariance_reconstruction: averaging
+  - name: CRB           # SNCR-CRB lower bound, also computed in PC_DUNES's eval
+    kind: harvest
+    harvest_from: PC_DUNES
+    result_key: crb_sncr

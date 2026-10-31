@@ -1,0 +1,52 @@
+# DUNES (SubspaceNet_V2 calibration + PC_DUNES reconstruction), two-phase training:
+# ssn_only pretrain -> pc_dunes_only.
+# Reusable model preset, merged over an experiment's per-run config by
+# src/config/experiment_config.py:build_run_config. May only define
+# model / training / evaluation sections.
+
+model:
+  model_type: "DUNES"
+  model_params:
+    ssn_tau: 8
+    ssn_diff_method: "esprit"
+    ssn_norm_type: "none"
+    ssn_use_skip: true
+    ssn_use_extra_layers: true
+    ssn_use_batchnorm: false
+    ssn_dropout_p: 0.15
+    ssn_skip_alpha: 0.1
+    pc_dunes_num_iterations: 20
+    pc_dunes_subspace_method: "esprit"
+    mu: ${admm_params.mu}       # resolved against the experiment's admm_params
+    rho: ${admm_params.rho}
+    lambda_order: 0.0
+    training_mode: "ssn_only"
+    ssn_covmatch_alpha: 1
+    ssn_covmatch_loss: "log_euclidean"
+    ssn_covmatch_sigma2: 0.01          # noise variance (null -> noise_power)
+    ssn_covmatch_signal_power: 1.0     # per-source power (null -> SNR-derived)
+    use_matrix_mu: true
+
+training:
+  training_phases:
+    - name: "ssn_pretrain"
+      training_mode: "ssn_only"
+      epochs: 100
+      learning_rate: 5e-3
+      weight_decay: 1e-3
+      scheduler: "CustomLR"
+      step_size: 40
+      gamma: 0.5
+    - name: "pc_dunes_train"
+      training_mode: "pc_dunes_only"
+      epochs: 100
+      learning_rate: 5e-4
+      weight_decay: 1e-3
+      scheduler: "ReduceLROnPlateau"
+      step_size: 30
+      gamma: 0.5
+
+evaluation:
+  covariance_reconstruction: "admm"
+  admm_iterations: [20, 500]    # 500 = classical SNCR baseline (harvestable)
+  eval_ssn_only: false

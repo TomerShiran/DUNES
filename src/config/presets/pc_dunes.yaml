@@ -1,0 +1,17 @@
+# PC_DUNES: deep-unfolded ADMM covariance reconstruction (20 unrolled iterations).
+# Reusable model preset, merged over an experiment's per-run config by
+# src/config/experiment_config.py:build_run_config. May only define
+# model / training / evaluation sections.
+
+model:
+  model_type: "PC_DUNES"
+  model_params:
+    num_iterations: 20
+    subspace_method: "esprit"
+    criterion: "rmspe"
+    mu: ${admm_params.mu}       # resolved against the experiment's admm_params
+    rho: ${admm_params.rho}
+
+evaluation:
+  covariance_reconstruction: "admm"
+  admm_iterations: [20, 500]    # 500 = classical SNCR baseline (harvestable)

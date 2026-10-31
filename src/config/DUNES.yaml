@@ -1,0 +1,82 @@
+# DUNES single run with the paper's common setting: MRA-7, M=10, T=500, SNR=10 dB, eta=0
+# (identical to the DUNES cell of src/config/experiments/snr_sweep_mra7.yaml at snr=10).
+#   python main.py --config src/config/DUNES.yaml [--seed <int>] [--smoke-test]
+
+system_model:
+  M: 10
+  T: 500
+  snr: 10
+  field_type: Far
+  signal_nature: non-coherent
+  array_form: mra-7
+  'N': 7
+  eta: 0.0
+  doa_range:
+  - -70
+  - 70
+  min_gap: 5
+  dataset_seed: 42
+admm_params:
+  mu: 0.0025
+  rho: 2.0
+model:
+  model_type: DUNES
+  model_params:
+    ssn_tau: 8
+    ssn_diff_method: esprit
+    ssn_norm_type: none
+    ssn_use_skip: true
+    ssn_use_extra_layers: true
+    ssn_use_batchnorm: false
+    ssn_dropout_p: 0.15
+    ssn_skip_alpha: 0.1
+    pc_dunes_num_iterations: 20
+    pc_dunes_subspace_method: esprit
+    mu: 0.0025
+    rho: 2.0
+    lambda_order: 0.0
+    training_mode: ssn_only
+    ssn_covmatch_alpha: 1
+    ssn_covmatch_loss: log_euclidean
+    ssn_covmatch_sigma2: 0.01
+    ssn_covmatch_signal_power: 1.0
+    use_matrix_mu: true
+training:
+  samples_size: 25000
+  epochs: 120
+  batch_size: 128
+  optimizer: AdamW
+  learning_rate: 0.0005
+  weight_decay: 1.0e-05
+  step_size: 40
+  scheduler: ReduceLROnPlateau
+  training_phases:
+  - name: ssn_pretrain
+    training_mode: ssn_only
+    epochs: 100
+    learning_rate: 0.005
+    weight_decay: 0.001
+    scheduler: CustomLR
+    step_size: 40
+    gamma: 0.5
+  - name: pc_dunes_train
+    training_mode: pc_dunes_only
+    epochs: 100
+    learning_rate: 0.0005
+    weight_decay: 0.001
+    scheduler: ReduceLROnPlateau
+    step_size: 30
+    gamma: 0.5
+evaluation:
+  covariance_reconstruction: admm
+  subspace_methods:
+  - esprit
+  admm_iterations:
+  - 20
+  - 500
+commands:
+  create_data: true
+  save_dataset: false
+  train_model: true
+  evaluate_mode: true
+  save_model: true

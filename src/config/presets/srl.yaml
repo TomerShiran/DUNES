@@ -1,0 +1,43 @@
+# SRL: Subspace Representation Learning (WRN-16-8 -> M x M virtual-ULA Gram matrix,
+# geodesic subspace loss). Reference: K.-L. Chen, B. D. Rao, arXiv 2408.16605.
+# Reusable model preset, merged over an experiment's per-run config by
+# src/config/experiment_config.py:build_run_config. May only define
+# model / training / evaluation sections.
+
+model:
+  model_type: "SRL"
+  model_params:
+    criterion: "subspace_geodesic"   # training loss (geodesic subspace distance)
+    subspace_method: "esprit"        # inference DoA estimator: music | esprit
+    test_criterion: "rmspe"
+    wrn_widths: [128, 256, 512]      # paper WRN-16-8 default
+    blocks_per_stage: [2, 2, 2]      # paper default
+
+# SRL's WRN backbone trains very differently from PC_DUNES/SparseNet, so it
+# carries its own hyperparameters rather than relying on the experiment's
+# shared training defaults.
+training:
+  epochs: 50                        # paper default
+  batch_size: 4096                  # paper default
+  optimizer: "SGD Nesterov"          # paper: SGD, Nesterov momentum=0.5
+  learning_rate: 0.1                 # subspace-method max LR (paper/official run scripts)
+  weight_decay: 0.0
+  step_size: 50
+  gamma: 0.5
+  scheduler: "OneCycleLR"
+  training_objective: "angle"
+  # SRL trains for the full 50-epoch OneCycle horizon: no early stopping, no
+  # gradient clipping, and the official OneCycle shape (warmup 0.3, div 25,
+  # final_div 1e4). These only affect SRL; every other model keeps the defaults.
+  early_stopping:
+    enabled: false
+  gradient_clipping:
+    enabled: false
+  one_cycle:
+    pct_start: 0.3
+    div_factor: 25
+    final_div_factor: 10000
+
+evaluation:
+  covariance_reconstruction: "sample"    # no ADMM reconstruction for SRL
+  admm_iterations: []
